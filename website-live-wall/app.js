@@ -33,9 +33,10 @@ function roomRef(value){
   if(/^\d{4,20}$/.test(text))return `douyin:${text}`;
   let url;try{url=new URL(/^https?:\/\//i.test(text)?text:`https://${text}`)}catch{return ''}
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.port)return '';
-  const hosts={'live.douyin.com':'douyin','douyin.com':'douyin','www.douyu.com':'douyu','douyu.com':'douyu','www.huya.com':'huya','huya.com':'huya','m.huya.com':'huya','live.kuaishou.com':'kuaishou','live.kuaishou.cn':'kuaishou'};
+  const hosts={'live.douyin.com':'douyin','douyin.com':'douyin','www.douyin.com':'douyin','www.douyu.com':'douyu','douyu.com':'douyu','www.huya.com':'huya','huya.com':'huya','m.huya.com':'huya','live.kuaishou.com':'kuaishou','live.kuaishou.cn':'kuaishou'};
   const platform=hosts[url.hostname];if(!platform)return '';
-  const match=url.pathname.match(platform==='kuaishou'?/^\/u\/([A-Za-z0-9_-]{1,80})\/?$/:/^\/([A-Za-z0-9_-]{1,80})\/?$/);
+  const pattern=platform==='douyin'?/^\/(?:follow\/live\/)?(\d{4,20})\/?$/:platform==='kuaishou'?/^\/u\/([A-Za-z0-9_-]{1,80})\/?$/:/^\/([A-Za-z0-9_-]{1,80})\/?$/;
+  const match=url.pathname.match(pattern);
   if(!match||platform==='douyin'&&!/^\d{4,20}$/.test(match[1]))return '';
   return `${platform}:${match[1]}`;
 }
@@ -266,6 +267,11 @@ function addRooms(ids){
   added.forEach(key=>resolveTile(state.tiles.find(s=>s.key===key)));toast(`已添加 ${added.length} 路`);
 }
 function addRoom(){const ids=idsFromInput();if(!ids.length){toast('请粘贴抖音、斗鱼、虎牙或快手的完整直播间链接；纯数字默认按抖音');return}addRooms(ids)}
+function clearAll(){
+  $('#roomInput').value='';
+  toast('已清空输入框');
+  $('#roomInput').focus();
+}
 function removeHistory(key){state.history=state.history.filter(item=>item.key!==key);saveHistory();toast('已删除这条观看历史')}
 function renderHistory(){
   const panel=$('#historyPanel'),list=$('#historyList');list.replaceChildren();
@@ -291,7 +297,7 @@ function renderHistory(){
 function syncFullscreenButton(){state.tiles.forEach(s=>{const button=s.tile.querySelector('.fullscreen'),active=document.fullscreenElement===s.tile;button.title=active?'退出全屏':'全屏';button.setAttribute('aria-label',button.title);button.classList.toggle('is-fullscreen',active);s.showControls?.()});const button=$('#fullscreenAll');if(!button)return;const active=Boolean(document.fullscreenElement);button.textContent=active?'退出全屏':'全屏';button.setAttribute('aria-label',active?'退出全屏':'进入全屏')}
 $('#titlesToggle').onclick=toggleTitles;syncTitles();
 $('#addToggle').onclick=toggleAddPanel;syncAddPanel();
-$('#add-form').onsubmit=e=>{e.preventDefault();addRoom()};$('#clearAll').onclick=()=>{state.tiles.forEach(disposeTile);state.tiles=[];$('#grid').replaceChildren();saveAudio();updateDesk();toast('已清空')};$('#mixerToggle').onclick=()=>toggleMixer();$('#mixerClose').onclick=()=>toggleMixer(false);$('#master-range').oninput=e=>setMasterVolume(e.target.value);$('#master-number').onchange=e=>setMasterVolume(e.target.value);$('#master-mute').onclick=toggleMasterMute;$('#historyToggle').onclick=()=>{if(!state.history.length){toast('还没有观看历史，添加直播间后会保存在这里');return}toggleHistory()};$('#historyClose').onclick=()=>toggleHistory(false);$('#fullscreenAll').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};document.addEventListener('fullscreenchange',syncFullscreenButton);syncFullscreenButton();$('#clearHistory').onclick=()=>{state.history=[];saveHistory();toast('已清除全部观看历史')};
+$('#add-form').onsubmit=e=>{e.preventDefault();addRoom()};$('#clearAll').onclick=clearAll;$('#mixerToggle').onclick=()=>toggleMixer();$('#mixerClose').onclick=()=>toggleMixer(false);$('#master-range').oninput=e=>setMasterVolume(e.target.value);$('#master-number').onchange=e=>setMasterVolume(e.target.value);$('#master-mute').onclick=toggleMasterMute;$('#historyToggle').onclick=()=>{if(!state.history.length){toast('还没有观看历史，添加直播间后会保存在这里');return}toggleHistory()};$('#historyClose').onclick=()=>toggleHistory(false);$('#fullscreenAll').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};document.addEventListener('fullscreenchange',syncFullscreenButton);syncFullscreenButton();$('#clearHistory').onclick=()=>{state.history=[];saveHistory();toast('已清除全部观看历史')};
 $('#master-number').addEventListener('input',e=>setMasterVolume(e.target.value));$('#mixerList').addEventListener('input',e=>{if(!e.target.classList.contains('mixer-number'))return;const row=e.target.closest('.mixer-row'),room=state.tiles.find(s=>s.key===row?.dataset.roomKey);if(room)setRoomVolume(room,e.target.value)});
 new ResizeObserver(()=>document.documentElement.style.setProperty('--header-height',`${Math.ceil($('header').getBoundingClientRect().height)}px`)).observe($('header'));new ResizeObserver(()=>document.documentElement.style.setProperty('--footer-height',`${Math.ceil($('footer').getBoundingClientRect().height)}px`)).observe($('footer'));
 new ResizeObserver(fitTiles).observe($('#grid'));setInterval(sample,1000);renderHistory();renderMixer();const query=new URLSearchParams(location.search).get('rooms');if(query){const ids=query.split(',').map(roomRef).filter(Boolean);$('#roomInput').value=ids.join(',');if(ids.length)start(ids)}
