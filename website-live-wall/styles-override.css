@@ -106,3 +106,21 @@ header nav{grid-column:3;grid-row:1;flex-basis:auto}
 .controls .interaction-link{display:inline-flex;align-items:center;flex-shrink:0;height:29px;padding:3px 5px;border-radius:4px;color:#f4f6f7;font-size:11px;line-height:23px;white-space:nowrap;text-decoration:none}
 .controls .interaction-link:hover{background:#ffffff26;color:#fff}
 .controls .interaction-link:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Let navigation, player controls, and side panels fit compact viewports. */
+@media(max-width:620px){
+  header nav{flex-wrap:wrap;justify-content:flex-start}
+}
+@container (max-width:440px){
+  .controls{flex-wrap:wrap;align-content:flex-end;min-height:88px;padding:24px 25px 6px 8px}
+  .controls .control-spacer{display:none}
+  .controls .quality-select{max-width:84px}
+  .controls .interaction-link{margin-left:auto}
+}
+@media(max-width:1000px){
+  body.mixer-open #workspace,body.history-open #workspace{padding-bottom:calc(min(58vh,420px) + var(--footer-height,25px))}
+  .mixer-panel,.history-panel{bottom:var(--footer-height,25px)}
+}
+@media(max-width:620px){
+  footer{justify-content:flex-start}
+}

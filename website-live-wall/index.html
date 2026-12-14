@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#12171b">
   <title>PEL监控室</title>
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/styles-override.css?v=review-20261213">
+  <link rel="stylesheet" href="/styles-override.css?v=responsive-20261214">
 </head>
 <body>
   <header>
@@ -29,11 +29,7 @@
 
   <main id="workspace" aria-label="直播工作区">
     <section id="grid" class="wall-grid" aria-live="polite"></section>
-    <section id="emptyState" class="empty-state">
-      <strong>把想看的直播放在一起</strong>
-      <span>输入直播间链接或房间号</span>
-      <button id="loadDemo" class="primary" type="button">载入示例</button>
-    </section>
+    <section id="emptyState" class="empty-state" aria-hidden="true"></section>
   </main>
 
   <aside id="historyPanel" class="history-panel" hidden aria-label="观看历史">
@@ -52,10 +48,10 @@
     <div id="mixerList" class="mixer-list"></div>
   </aside>
 
-  <footer><span id="notice" role="status" aria-live="polite">移入画面显示操作 · 音量在顶部调音 · 拖动右下角调整大小</span></footer>
+  <footer><span id="notice" role="status" aria-live="polite">移入画面显示操作 · 音量在顶部调音 · 拖动右下角调整大小</span><a class="contact-link" href="mailto:kellyyang0704@163.com">反馈联系：kellyyang0704@163.com</a></footer>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="/vendor/mpegts.min.js"></script>
-  <script src="/app.js?v=review-20261213"></script>
+  <script src="/app.js?v=responsive-20261214"></script>
   <!-- Cloudflare Web Analytics -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"e48d9978abcb4f5da8f6d047e3e72ad1"}'></script>
   <!-- End Cloudflare Web Analytics -->
