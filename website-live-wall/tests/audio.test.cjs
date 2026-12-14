@@ -43,7 +43,7 @@ function setup({fixedVolume=true,webAudio=true,legacy=false,ignoresVolume=fixedV
   context.a=room();context.b=room();
   run('state.tiles=[a,b];state.masterMuted=false');
   // Measure the resulting signal amplitude, including the native volume and mute.
-  const output=s=>s.video.muted?0:(ignoresVolume?1:s.video.volume)*(s.audioGain?.gain.value??1);
+  const output=s=>run('appleMobileAudio')&&s.audioGain?s.audioGain.gain.value:s.video.muted?0:(ignoresVolume?1:s.video.volume)*(s.audioGain?.gain.value??1);
   return {run,context,contexts,listeners,output};
 }
 
@@ -68,6 +68,8 @@ for(const device of [
   h.run('setRoomVolume(a,80)');assert.equal(h.output(h.context.a),.8);
   h.run('setMasterVolume(50)');assert.equal(h.output(h.context.a),.4);
   assert.equal(h.contexts.length,1);
+  assert.equal(h.context.a.video.muted,true,'Safari native MSE output must always remain silent');
+  assert.equal(h.contexts[0].sources.length,0,'Safari must not rely on MediaElementAudioSourceNode');
 });
 
 test('zero, room mute and master mute silence and restore independent levels',()=>{

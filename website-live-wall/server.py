@@ -12,7 +12,7 @@ from resolve import resolve
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {
-    '/index.html', '/app.js', '/styles.css', '/styles-override.css',
+    '/index.html', '/app.js', '/stream-audio.js', '/styles.css', '/styles-override.css',
     '/vendor/mpegts.min.js', '/vendor/mpegts.LICENSE',
 }
 CACHE = OrderedDict()

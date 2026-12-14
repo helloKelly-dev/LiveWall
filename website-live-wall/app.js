@@ -91,8 +91,8 @@ function ensureAudioGain(s){
     mixerAudioContext=mixerAudioContext||new AudioContext();
     const gain=mixerAudioContext.createGain();
     gain.gain.value=0;
-    const source=mixerAudioContext.createMediaElementSource(s.video);
-    source.connect(gain);gain.connect(mixerAudioContext.destination);
+    const source=appleMobileAudio?null:mixerAudioContext.createMediaElementSource(s.video);
+    source?.connect(gain);gain.connect(mixerAudioContext.destination);
     s.audioSource=source;s.audioGain=gain;
   }catch{
     s.audioGainFailed=true;
@@ -115,13 +115,15 @@ function applyAudio(s){
     // Apply the combined gain once; the media element must stay at unity.
     s.video.volume=1;
     s.audioGain.gain.value=muted?0:volume;
+    if(appleMobileAudio){s.streamAudio?.activate(mixerAudioContext,s.audioGain);s.streamAudio?.setEnabled(!muted&&volume>0)}
     if(!muted&&volume>0)resumeMixerAudio();
   }else s.video.volume=volume;
   // Zero must also silence browsers that ignore media volume setters.
-  s.video.muted=muted||volume===0;
+  // Safari's native MSE output must remain muted; only decoded PCM may sound.
+  s.video.muted=appleMobileAudio||muted||volume===0;
   s.muteButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-5 4H3v6h3l5 4Z"/>'+(muted?'<path d="m3 3 18 18"/>':'<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>')+'</svg>';s.muteButton.setAttribute('aria-pressed',String(muted));s.muteButton.title=state.masterMuted?'开启声音（同时解除总静音）':s.muted?'开启这路声音':'静音这路';s.muteButton.setAttribute('aria-label',s.muteButton.title);s.tile.classList.toggle('audio-muted',muted);
 }
-function syncMixer(){const panel=$('#mixerList');if(!panel)return;state.tiles.forEach(s=>{const row=panel.querySelector(`[data-room-key="${CSS.escape(s.key)}"]`);if(!row)return;const muted=state.masterMuted||s.muted;const displayedVolume=muted?0:Math.round(s.volume*100);row.querySelector('.mixer-range').value=String(displayedVolume);row.querySelector('.mixer-number').value=String(displayedVolume);row.querySelector('.mixer-mute').textContent=muted?'开声':'静音';row.querySelector('.mixer-identity strong').textContent=s.anchorName.textContent==='正在获取主播…'?`${PLATFORM_LABELS[s.platform]} · 房间 ${s.room}`:s.anchorName.textContent;row.querySelector('.mixer-status').textContent=s.status.textContent;});const displayedMasterVolume=state.masterMuted?0:Math.round(state.masterVolume*100);const master=$('#master-range');if(master)master.value=String(displayedMasterVolume);const masterNumber=$('#master-number');if(masterNumber)masterNumber.value=String(displayedMasterVolume);const masterMute=$('#master-mute');if(masterMute)masterMute.textContent=state.masterMuted?'全部开声':'总静音';}
+function syncMixer(){const panel=$('#mixerList');if(!panel)return;state.tiles.forEach(s=>{const row=panel.querySelector(`[data-room-key="${CSS.escape(s.key)}"]`);if(!row)return;const muted=state.masterMuted||s.muted;const displayedVolume=muted?0:Math.round(s.volume*100);row.querySelector('.mixer-range').value=String(displayedVolume);row.querySelector('.mixer-number').value=String(displayedVolume);row.querySelector('.mixer-mute').textContent=muted?'开声':'静音';row.querySelector('.mixer-identity strong').textContent=s.anchorName.textContent==='正在获取主播…'?`${PLATFORM_LABELS[s.platform]} · 房间 ${s.room}`:s.anchorName.textContent;row.querySelector('.mixer-status').textContent=s.audioError||s.status.textContent;});const displayedMasterVolume=state.masterMuted?0:Math.round(state.masterVolume*100);const master=$('#master-range');if(master)master.value=String(displayedMasterVolume);const masterNumber=$('#master-number');if(masterNumber)masterNumber.value=String(displayedMasterVolume);const masterMute=$('#master-mute');if(masterMute)masterMute.textContent=state.masterMuted?'全部开声':'总静音';}
 function toggleRoomMute(s){s.muted=!(state.masterMuted||s.muted);if(!s.muted)state.masterMuted=false;state.tiles.forEach(applyAudio);saveAudio();syncMixer()}
 function setRoomVolume(s,value){s.volume=Math.max(0,Math.min(1,(Number(value)||0)/100));if(s.volume>0){s.muted=false;state.masterMuted=false}state.tiles.forEach(applyAudio);saveAudio();syncMixer()}
 function syncTitles(){document.body.classList.toggle('titles-hidden',state.titlesHidden);const button=$('#titlesToggle');button.textContent=state.titlesHidden?'显示标题栏':'隐藏标题栏';button.title=state.titlesHidden?'显示所有直播间标题栏':'隐藏所有直播间标题栏';button.setAttribute('aria-pressed',String(state.titlesHidden))}
@@ -135,7 +137,7 @@ function toggleMasterMute(){state.masterMuted=!state.masterMuted;state.tiles.for
 function renderMixer(){const list=$('#mixerList');if(!list)return;list.replaceChildren();state.tiles.forEach(s=>{const row=document.createElement('div');row.className='mixer-row';row.dataset.roomKey=s.key;const head=document.createElement('div');head.className='mixer-row-head';const identity=document.createElement('div');identity.className='mixer-identity';const index=document.createElement('span');index.className='mixer-index';index.textContent=String(s.index+1).padStart(2,'0');const title=document.createElement('strong');title.textContent=s.anchorName.textContent==='正在获取主播…'?`${PLATFORM_LABELS[s.platform]} · 房间 ${s.room}`:s.anchorName.textContent;title.title=title.textContent;const status=document.createElement('span');status.className='mixer-status';status.textContent=s.status.textContent;identity.append(index,title,status);const mute=document.createElement('button');mute.type='button';mute.className='mixer-mute';mute.textContent=s.muted?'开声':'静音';mute.onclick=()=>toggleRoomMute(s);head.append(identity,mute);const controls=document.createElement('div');controls.className='mixer-row-controls';const range=document.createElement('input');range.className='mixer-range';range.type='range';range.min='0';range.max='100';range.step='1';range.value=String(Math.round(s.volume*100));range.setAttribute('aria-label',`音量 ${title.textContent}`);const number=document.createElement('input');number.className='mixer-number';number.type='number';number.min='0';number.max='100';number.step='1';number.value=String(Math.round(s.volume*100));number.setAttribute('aria-label',`音量百分比 ${title.textContent}`);const applyValue=value=>setRoomVolume(s,value);range.oninput=e=>applyValue(e.target.value);number.onchange=e=>applyValue(e.target.value);number.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();number.blur()}};controls.append(range,number);row.append(head,controls);list.append(row)});syncMixer()}
 function cancelResolve(s){s.request?.abort();s.request=null}
 function disposeTile(s){s.disposed=true;cancelResolve(s);stopTile(s);releaseAudioGain(s)}
-function stopTile(s){s.playbackError=false;clearTimeout(s.controlsTimer);try{s.engine?.destroy()}catch{}s.engine=null;s.video.pause();s.video.removeAttribute('src');s.video.load();s.lastTime=0;s.frames=0;s.consecutive=0}
+function stopTile(s){s.playbackError=false;clearTimeout(s.controlsTimer);s.streamAudio?.destroy();s.streamAudio=null;try{s.engine?.destroy()}catch{}s.engine=null;s.video.pause();s.video.removeAttribute('src');s.video.load();s.lastTime=0;s.frames=0;s.consecutive=0}
 function setupResize(s){
   let start=null;const handle=s.resizeHandle;
   handle.addEventListener('pointerdown',event=>{event.preventDefault();start={x:event.clientX,width:s.tile.getBoundingClientRect().width};s.customWidth=true;s.tile.classList.add('resizing');document.body.classList.add('dragging');handle.setPointerCapture?.(event.pointerId);});
@@ -217,16 +219,21 @@ async function resolveTile(s,refresh=false){
   }finally{if(s.request===request)s.request=null}
 }
 function loadStream(s,stream){
-  stopTile(s);s.selected=stream;s.quality.value=stream.id;s.errorEl.hidden=true;setStatus(s,'连接中');
+  stopTile(s);s.audioError='';s.selected=stream;s.quality.value=stream.id;s.errorEl.hidden=true;setStatus(s,'连接中');
   const v=s.video;v.muted=true;
   if(!window.mpegts?.getFeatureList().mseLivePlayback)throw Error('浏览器不支持 FLV');
-  const engine=mpegts.createPlayer({type:'flv',isLive:true,url:stream.url,cors:true},{enableWorker:true,enableStashBuffer:false,lazyLoad:false});
+  const engine=mpegts.createPlayer({type:'flv',isLive:true,url:stream.url,cors:true},{enableWorker:true,enableWorkerForMSE:false,enableStashBuffer:false,lazyLoad:false});
   s.engine=engine;
   engine.on(mpegts.Events.ERROR,(_type,detail)=>{
     if(s.engine!==engine||s.disposed)return;
     s.playbackError=true;s.errorEl.textContent=`播放中断：${detail}`;s.errorEl.hidden=false;setStatus(s,'连接中断');
   });
-  engine.attachMediaElement(v);engine.load();
+  engine.attachMediaElement(v);
+  if(appleMobileAudio){
+    s.streamAudio=LiveStreamAudio.attach(engine,v,()=>{s.audioError='直播音频解码失败，请重连';toast(s.audioError);syncMixer()});
+    applyAudio(s);
+  }
+  engine.load();
   engine.play().then(()=>{
     if(s.engine!==engine||s.disposed)return;
     applyAudio(s);syncPlaybackButton(s);
