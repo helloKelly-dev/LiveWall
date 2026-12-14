@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 
 // Reproduce iPad's read-only media volume without a platform/user-agent mock.
-function setup({fixedVolume=true,webAudio=true,legacy=false}={}){
+function setup({fixedVolume=true,webAudio=true,legacy=false,ignoresVolume=fixedVolume,navigator={}}={}){
   const listeners={},elements=new Map(),contexts=[];
   function element(tag='div'){
     let volume=1;
@@ -34,7 +34,7 @@ function setup({fixedVolume=true,webAudio=true,legacy=false}={}){
     resume(){this.resumes++;this.state='running';return Promise.resolve()}
   }
   const window=webAudio?{[legacy?'webkitAudioContext':'AudioContext']:AudioContext}:{};
-  const context=vm.createContext({window,document,localStorage:{getItem(){return null},setItem(){}},
+  const context=vm.createContext({window,document,navigator,localStorage:{getItem(){return null},setItem(){}},
     ResizeObserver:class{observe(){}},CSS:{escape:String},URLSearchParams,location:{search:''},
     setInterval(){},setTimeout(){},clearTimeout(){},console});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app.js'),'utf8'),context);
@@ -43,7 +43,7 @@ function setup({fixedVolume=true,webAudio=true,legacy=false}={}){
   context.a=room();context.b=room();
   run('state.tiles=[a,b];state.masterMuted=false');
   // Measure the resulting signal amplitude, including the native volume and mute.
-  const output=s=>s.video.muted?0:s.video.volume*(s.audioGain?.gain.value??1);
+  const output=s=>s.video.muted?0:(ignoresVolume?1:s.video.volume)*(s.audioGain?.gain.value??1);
   return {run,context,contexts,listeners,output};
 }
 
@@ -55,6 +55,19 @@ test('iPad sliders produce different signal levels and multiply room/master volu
   assert.equal(h.output(h.context.b),.325,'other room retains its own level');
   assert.equal(h.contexts.length,1,'rooms share one AudioContext');
   assert.equal(h.contexts[0].sources.length,2,'one source per video');
+});
+
+for(const device of [
+  {name:'iPad desktop mode',userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',platform:'MacIntel',maxTouchPoints:5},
+  {name:'iPad mobile mode',userAgent:'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15',platform:'iPad',maxTouchPoints:5},
+  {name:'iPhone',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',platform:'iPhone',maxTouchPoints:5},
+])test(`${device.name}: a writable volume property does not prove audible volume control`,()=>{
+  // Safari can echo the assigned value while the hardware output stays at unity.
+  const h=setup({fixedVolume:false,ignoresVolume:true,navigator:device});
+  h.run('setRoomVolume(a,20)');assert.equal(h.output(h.context.a),.2);
+  h.run('setRoomVolume(a,80)');assert.equal(h.output(h.context.a),.8);
+  h.run('setMasterVolume(50)');assert.equal(h.output(h.context.a),.4);
+  assert.equal(h.contexts.length,1);
 });
 
 test('zero, room mute and master mute silence and restore independent levels',()=>{

@@ -74,8 +74,11 @@ function renderAnchor(s,value){
   s.avatar.onload=()=>{s.avatar.hidden=false};s.avatar.onerror=()=>{s.avatar.hidden=true};s.avatar.src=avatar.href;
 }
 function setStatus(s,label,kind=''){s.status.textContent=label;s.status.className='status '+kind;s.loader.hidden=!(label==='连接中'||label==='解析中');if(state.mixerOpen)syncMixer()}
-// iPadOS can identify as a Mac; probe volume support instead of the user agent.
-const needsAudioGain=(()=>{const video=document.createElement('video');video.volume=.5;return video.volume!==.5})();
+// iOS can echo an assigned volume without changing the audible output.
+// Desktop-mode iPads identify as Macs, so include the touch-capable Mac case.
+const appleMobileAudio=/iPad|iPhone|iPod/.test(navigator.userAgent||'')||
+  ((navigator.platform==='MacIntel'||/Macintosh/.test(navigator.userAgent||''))&&navigator.maxTouchPoints>1);
+const needsAudioGain=appleMobileAudio||(()=>{const video=document.createElement('video');video.volume=.5;return video.volume!==.5})();
 let mixerAudioContext=null;
 function resumeMixerAudio(){
   if(mixerAudioContext&&mixerAudioContext.state!=='running'&&mixerAudioContext.state!=='closed')mixerAudioContext.resume().catch(()=>{});
