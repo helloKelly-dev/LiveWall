@@ -3,27 +3,7 @@
 (function(root){
   'use strict';
   const bytes=data=>data instanceof ArrayBuffer?new Uint8Array(data):new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
-  function decodePacket(init,data){
-    const header=bytes(init),media=bytes(data),packet=new Uint8Array(header.length+media.length);
-    packet.set(header);packet.set(media,header.length);
-    // Each decode is a standalone file. A live tfdt must not allocate hours of
-    // leading silence or shift this fragment's samples away from offset zero.
-    const view=new DataView(packet.buffer);
-    function visit(start,end){
-      for(let at=start;at+8<=end;){
-        const size=view.getUint32(at),type=String.fromCharCode(...packet.subarray(at+4,at+8));
-        if(size<8||at+size>end)break;
-        if(type==='moof'||type==='traf')visit(at+8,at+size);
-        else if(type==='tfdt'){
-          const length=packet[at+8]===1?8:4;
-          if(at+12+length<=at+size)packet.fill(0,at+12,at+12+length);
-        }
-        at+=size;
-      }
-    }
-    visit(header.length,packet.length);
-    return packet.buffer;
-  }
+  const decodePacket=typeof module!=='undefined'?require('./audio-file.js').buildAudioFile:root.LiveAudioFile.buildAudioFile;
   class StreamAudio{
     constructor(video,onError=()=>{}){
       this.video=video;this.onError=onError;this.entries=[];this.sources=new Set();
@@ -40,6 +20,7 @@
       const controller=engine._player_engine?._mse_controller;
       if(!controller?.appendInitSegment||!controller?.appendMediaSegment)throw Error('直播音频分片接口不可用');
       const audio=new StreamAudio(video,onError);
+      audio.getMediaInfo=()=>engine.mediaInfo;
       const init=controller.appendInitSegment,media=controller.appendMediaSegment;
       const initHook=function(segment,...args){audio.captureInit(segment);return init.call(this,segment,...args)};
       const mediaHook=function(segment,...args){audio.captureMedia(segment);return media.call(this,segment,...args)};
@@ -54,10 +35,11 @@
       if(this.disposed||segment.type!=='audio')return;
       const init=bytes(segment.data);
       if(this.init&&this.init.length===init.length&&this.init.every((n,i)=>n===init[i]))return;
-      this.init=init.slice();this.entries=[];this.generation++;this.stopSources();this.failures=0;
+      this.init=init.slice();this.codec=segment.codec||segment.container||'unknown';this.entries=[];this.generation++;this.stopSources();this.failures=0;
     }
     captureMedia(segment){
       if(this.disposed||segment.type!=='audio'||!segment.data?.byteLength)return;
+      this.originalCodec=this.getMediaInfo?.()?.audioCodec||this.originalCodec;
       const start=segment.info?.beginDts/1000,end=segment.info?.endDts/1000;
       if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return;
       const data=bytes(segment.data);
@@ -91,12 +73,13 @@
       if(!entry)return;
       const generation=this.generation;this.decoding=true;
       try{
-        const buffer=await this.context.decodeAudioData(decodePacket(this.init,entry.data));
+        const buffer=await this.context.decodeAudioData(decodePacket(this.init,entry.data,{codec:this.originalCodec}));
         if(this.disposed||generation!==this.generation)return;
         entry.buffer=buffer;entry.data=null;this.failures=0;
       }catch(error){
         if(this.disposed||generation!==this.generation)return;
         entry.failed=true;
+        this.lastError={name:error?.name||'DecodeError',message:error?.message||String(error),codec:this.originalCodec||this.codec,containerCodec:this.codec,initBytes:this.init?.length,fragmentBytes:entry.data?.length};
         if(++this.failures>=3)this.fail(error);
       }finally{
         this.decoding=false;

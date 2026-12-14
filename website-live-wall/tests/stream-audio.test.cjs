@@ -1,8 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {StreamAudio,decodePacket}=require('../stream-audio.js');
+const {StreamAudio}=require('../stream-audio.js');
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
-function box(type,body){const data=Buffer.alloc(8+body.length);data.writeUInt32BE(data.length);data.write(type,4);Buffer.from(body).copy(data,8);return data}
 function setup(t,{decode}={}){
   const listeners=new Map(),nodes=[],errors=[];
   const video={currentTime:4.5,paused:false,seeking:false,readyState:4,playbackRate:1,
@@ -16,18 +15,6 @@ function setup(t,{decode}={}){
   const fragment=(start=4,end=5)=>audio.captureMedia({type:'audio',data:new Uint8Array([1,2,3,4]),info:{beginDts:start*1000,endDts:end*1000}});
   return {audio,video,context,nodes,errors,listeners,fragment};
 }
-
-test('fragment decode packets rebase both tfdt versions without changing MSE bytes',()=>{
-  for(const version of [0,1]){
-    const body=Buffer.alloc(version?12:8,127);body[0]=version;
-    const media=box('moof',box('traf',box('tfdt',body))),original=Buffer.from(media),init=new Uint8Array([8,7,6]);
-    const packet=new Uint8Array(decodePacket(init,media));
-    assert.deepEqual([...packet.slice(0,3)],[8,7,6]);
-    const at=3+8+8+8+4;
-    assert.deepEqual([...packet.slice(at,at+(version?8:4))],Array(version?8:4).fill(0));
-    assert.deepEqual(media,original,'native SourceBuffer input must remain untouched');
-  }
-});
 
 test('late decoded audio starts at the current video offset, through its gain',async t=>{
   const h=setup(t);h.fragment();h.audio.setEnabled(true);await turn();

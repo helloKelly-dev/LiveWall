@@ -43,7 +43,7 @@ function setup({fixedVolume=true,webAudio=true,legacy=false,ignoresVolume=fixedV
   context.a=room();context.b=room();
   run('state.tiles=[a,b];state.masterMuted=false');
   // Measure the resulting signal amplitude, including the native volume and mute.
-  const output=s=>run('appleMobileAudio')&&s.audioGain?s.audioGain.gain.value:s.video.muted?0:(ignoresVolume?1:s.video.volume)*(s.audioGain?.gain.value??1);
+  const output=s=>run('appleMobileAudio')&&s.audioGain&&!s.nativeAudioFallback?s.audioGain.gain.value:s.video.muted?0:(ignoresVolume?1:s.video.volume)*(s.nativeAudioFallback?1:s.audioGain?.gain.value??1);
   return {run,context,contexts,listeners,output};
 }
 
@@ -122,4 +122,13 @@ test('zero remains silent if Web Audio is unavailable and media volume is ignore
   const h=setup({webAudio:false});
   h.run('setRoomVolume(a,0)');assert.equal(h.output(h.context.a),0);
   h.run('setRoomVolume(a,80);setMasterVolume(0)');assert.equal(h.output(h.context.a),0);
+});
+
+test('Safari decode failure restores native audio while PCM, zero and mute stay controlled',()=>{
+  const h=setup({fixedVolume:false,ignoresVolume:true,navigator:{userAgent:'iPad'}});
+  h.run('setRoomVolume(a,80);a.streamAudio={activate(){},setEnabled(value){this.enabled=value}};a.nativeAudioFallback=true;applyAudio(a)');
+  assert.equal(h.context.a.video.muted,false);assert.equal(h.context.a.audioGain.gain.value,0);
+  assert.equal(h.context.a.streamAudio.enabled,false);assert.equal(h.output(h.context.a),1);
+  h.run('setRoomVolume(a,0)');assert.equal(h.output(h.context.a),0);
+  h.run('setRoomVolume(a,100);toggleRoomMute(a)');assert.equal(h.output(h.context.a),0);
 });
