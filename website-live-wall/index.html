@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#12171b">
+  <title>PEL监控室</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles-override.css?v=review-20261213">
+</head>
+<body>
+  <header>
+    <h1>PEL监控室</h1><span id="roomCount">0 路</span>
+    <nav>
+      <button id="addToggle" type="button" aria-controls="add-form" aria-expanded="true" title="收起添加区域"><span class="add-toggle-label">添加直播</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg></button>
+      <button id="mixerToggle" type="button" aria-controls="mixerPanel" aria-expanded="false">调音</button>
+      <button id="historyToggle" type="button" aria-controls="historyPanel" aria-expanded="false">观看历史</button>
+      <button id="titlesToggle" type="button" aria-controls="grid" aria-pressed="false">隐藏标题栏</button>
+      <button id="fullscreenAll" type="button">全屏</button>
+    </nav>
+    <p class="viewing-note"><strong>注意：</strong>受登录账号同时观看直播间数量限制，本页所有直播均以游客身份播放，不会增加亲密度。</p>
+  </header>
+
+  <form id="add-form" aria-label="添加直播间">
+    <input id="roomInput" autocomplete="off" placeholder="粘贴抖音、斗鱼、虎牙或快手链接；纯数字默认按抖音" aria-label="直播间链接或房间号">
+    <button id="addRoom" class="primary" type="submit">添加</button>
+    <button id="clearAll" type="button">清空</button>
+  </form>
+
+  <main id="workspace" aria-label="直播工作区">
+    <section id="grid" class="wall-grid" aria-live="polite"></section>
+    <section id="emptyState" class="empty-state">
+      <strong>把想看的直播放在一起</strong>
+      <span>输入直播间链接或房间号</span>
+      <button id="loadDemo" class="primary" type="button">载入示例</button>
+    </section>
+  </main>
+
+  <aside id="historyPanel" class="history-panel" hidden aria-label="观看历史">
+    <div class="history-panel-head"><div><span class="mixer-eyebrow">ROOM MEMORY</span><h2>观看历史</h2></div><button id="historyClose" type="button" aria-label="关闭观看历史面板">×</button></div>
+    <div class="history-panel-toolbar"><span>最近添加的直播间</span><button id="clearHistory" type="button">清除全部</button></div>
+    <div id="historyList" class="history-side-list"></div>
+  </aside>
+
+  <aside id="mixerPanel" class="mixer-panel" hidden aria-label="集中调音">
+    <div class="mixer-head"><div><span class="mixer-eyebrow">LISTENING DESK</span><h2>集中调音</h2></div><button id="mixerClose" type="button" aria-label="关闭调音面板">×</button></div>
+    <div class="mixer-master">
+      <div class="mixer-master-top"><strong>整体音量</strong></div>
+      <div class="mixer-master-controls"><input id="master-range" type="range" min="0" max="100" step="1" value="100" aria-label="整体音量"><input id="master-number" type="number" min="0" max="100" step="1" value="100" aria-label="整体音量百分比"><button id="master-mute" type="button">全部开声</button></div>
+      <p>自由调节每路音量，整体音量统一控制大小。</p>
+    </div>
+    <div id="mixerList" class="mixer-list"></div>
+  </aside>
+
+  <footer><span id="notice" role="status" aria-live="polite">移入画面显示操作 · 音量在顶部调音 · 拖动右下角调整大小</span></footer>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/vendor/mpegts.min.js"></script>
+  <script src="/app.js?v=review-20261213"></script>
+</body>
+</html>

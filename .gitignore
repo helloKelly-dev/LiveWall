@@ -1,0 +1,19 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.log
+node_modules/
+
+# Keep desktop code, app bundles, experiments and historical records local.
+/non-web/
+/research/
+/live-wall-notes.md
+
+# Local configuration and credentials.
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+*.pem
+*.key
